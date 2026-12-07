@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocalSentinel - Real-Time Audio Deepfake Analyzer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            width: 350px;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #38bdf8;
+        }
+
+        .status-box {
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1.5rem 0;
+            background: #334155;
+        }
+
+        .real {
+            background: #166534;
+            color: #4ade80;
+        }
+
+        .fake {
+            background: #991b1b;
+            color: #fca5a5;
+        }
+
+        button {
+            background: #0284c7;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h2>VocalSentinel Stream</h2>
+        <p>Live Audio Deepfake & Liveness Detection</p>
+        <div id="status" class="status-box">DISCONNECTED</div>
+        <p id="confidence">Confidence: --%</p>
+        <button id="toggleBtn" onclick="toggleStream()">Start Monitoring</button>
+    </div>
+
+    <script>
+        let ws;
+        let audioContext;
+        let processor;
+        let isStreaming = false;
+
+        async function toggleStream() {
+            const btn = document.getElementById("toggleBtn");
+            const status = document.getElementById("status");
+
+            if (!isStreaming) {
+                ws = new WebSocket("ws://127.0.0.1:8000/ws/analyze");
+
+                ws.onopen = async () => {
+                    status.innerText = "LISTENING...";
+                    status.className = "status-box";
+                    btn.innerText = "Stop Monitoring";
+                    isStreaming = true;
+
+                    // Initialize Audio Stream
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                    const source = audioContext.createMediaStreamSource(stream);
+
+                    processor = audioContext.createScriptProcessor(4096, 1, 1);
+                    source.connect(processor);
+                    processor.connect(audioContext.destination);
+
+                    processor.onaudioprocess = (e) => {
+                        if (ws.readyState === WebSocket.OPEN) {
+                            const inputData = e.inputBuffer.getChannelData(0);
+                            const pcm16 = new Int16Array(inputData.length);
+                            for (let i = 0; i < inputData.length; i++) {
+                                pcm16[i] = Math.max(-1, Math.min(1, inputData[i])) * 0x7FFF;
+                            }
+                            ws.send(pcm16.buffer);
+                        }
+                    };
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    const confText = document.getElementById("confidence");
+                    confText.innerText = `Confidence: ${data.confidence}%`;
+
+                    if (data.is_synthetic) {
+                        status.innerText = "SYNTHETIC / FAKE";
+                        status.className = "status-box fake";
+                    } else {
+                        status.innerText = "AUTHENTIC VOICE";
+                        status.className = "status-box real";
+                    }
+                };
+
+                ws.onclose = () => { stopStream(); };
+            } else {
+                stopStream();
+            }
+        }
+
+        function stopStream() {
+            if (processor) processor.disconnect();
+            if (audioContext) audioContext.close();
+            if (ws) ws.close();
+            isStreaming = false;
+            document.getElementById("status").innerText = "DISCONNECTED";
+            document.getElementById("status").className = "status-box";
+            document.getElementById("toggleBtn").innerText = "Start Monitoring";
+        }
+    </script>
+
+</body>
+
+</html>
