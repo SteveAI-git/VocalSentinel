@@ -5,148 +5,107 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VocalSentinel - Real-Time Audio Deepfake Analyzer</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #0f172a;
-            color: #f8fafc;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-        }
-
-        .card {
-            background: #1e293b;
-            padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-            text-align: center;
-            width: 350px;
-        }
-
-        h2 {
-            margin-top: 0;
-            color: #38bdf8;
-        }
-
-        .status-box {
-            font-size: 1.5rem;
-            font-weight: bold;
-            padding: 1rem;
-            border-radius: 8px;
-            margin: 1.5rem 0;
-            background: #334155;
-        }
-
-        .real {
-            background: #166534;
-            color: #4ade80;
-        }
-
-        .fake {
-            background: #991b1b;
-            color: #fca5a5;
-        }
-
-        button {
-            background: #0284c7;
-            color: white;
-            border: none;
-            padding: 0.75rem 1.5rem;
-            border-radius: 6px;
-            font-size: 1rem;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background: #0369a1;
-        }
-    </style>
+    <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
+    <main class="page-wrap">
+        <!-- 1. Header -->
+        <header class="header">
+            <div class="header-top">
+                <div class="brand">
+                    <div class="brand-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2v20"></path>
+                            <path d="M6 7v10"></path>
+                            <path d="M18 7v10"></path>
+                            <path d="M2 10v4"></path>
+                            <path d="M22 10v4"></path>
+                        </svg>
+                    </div>
+                    <h1 class="brand-name">VocalSentinel</h1>
+                </div>
 
-    <div class="card">
-        <h2>VocalSentinel Stream</h2>
-        <p>Live Audio Deepfake & Liveness Detection</p>
-        <div id="status" class="status-box">DISCONNECTED</div>
-        <p id="confidence">Confidence: --%</p>
-        <button id="toggleBtn" onclick="toggleStream()">Start Monitoring</button>
-    </div>
+                <div class="header-actions">
+                    <select id="contextSelect" class="lang-select" aria-label="Language">
+                        <option value="Auto">Auto</option>
+                        <option value="English">English</option>
+                        <option value="Hindi">Hindi</option>
+                    </select>
 
-    <script>
-        let ws;
-        let audioContext;
-        let processor;
-        let isStreaming = false;
+                    <button id="toggleBtn" class="btn-start" type="button" onclick="toggleStream()">Start Voice Check</button>
+                </div>
+            </div>
 
-        async function toggleStream() {
-            const btn = document.getElementById("toggleBtn");
-            const status = document.getElementById("status");
+            <p class="instruction-line">Click Start Voice Check and allow microphone access, then speak normally.</p>
+        </header>
 
-            if (!isStreaming) {
-                ws = new WebSocket("ws://127.0.0.1:8000/ws/analyze");
+        <!-- 2. Main Result Card -->
+        <section class="result-card" aria-label="Voice check result">
+            <div class="verdict-section">
+                <div id="status" class="status-box quiet" role="status" aria-live="polite">Ready to Check</div>
+                <p id="confidence" class="confidence-text tabular">Confidence: --%</p>
+                <p id="verdictExplanation" class="verdict-explanation">Your microphone is off. Nothing is being recorded or analyzed.</p>
+            </div>
 
-                ws.onopen = async () => {
-                    status.innerText = "LISTENING...";
-                    status.className = "status-box";
-                    btn.innerText = "Stop Monitoring";
-                    isStreaming = true;
+            <div id="errorNotice" class="error-banner" role="alert"></div>
 
-                    // Initialize Audio Stream
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-                    const source = audioContext.createMediaStreamSource(stream);
+            <div class="activity-well">
+                <div class="activity-header">
+                    <span>Microphone Activity</span>
+                    <span id="activityState" class="activity-state">Mic off</span>
+                </div>
+                <div class="activity-track" aria-hidden="true">
+                    <div id="micLevelFill" class="activity-fill"></div>
+                </div>
+            </div>
 
-                    processor = audioContext.createScriptProcessor(4096, 1, 1);
-                    source.connect(processor);
-                    processor.connect(audioContext.destination);
+            <p class="tip-text">Tip: Speak steadily in a quiet room for the clearest reading.</p>
+        </section>
 
-                    processor.onaudioprocess = (e) => {
-                        if (ws.readyState === WebSocket.OPEN) {
-                            const inputData = e.inputBuffer.getChannelData(0);
-                            const pcm16 = new Int16Array(inputData.length);
-                            for (let i = 0; i < inputData.length; i++) {
-                                pcm16[i] = Math.max(-1, Math.min(1, inputData[i])) * 0x7FFF;
-                            }
-                            ws.send(pcm16.buffer);
-                        }
-                    };
-                };
+        <!-- 3. Optional Technical Details (Collapsed by Default) -->
+        <details class="tech-details">
+            <summary>
+                <span>Show technical details</span>
+                <svg class="tech-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </summary>
 
-                ws.onmessage = (event) => {
-                    const data = JSON.parse(event.data);
-                    const confText = document.getElementById("confidence");
-                    confText.innerText = `Confidence: ${data.confidence}%`;
+            <div class="tech-body">
+                <div class="tech-specs">
+                    <div class="spec-item">
+                        <div class="spec-label">WebSocket URL</div>
+                        <div class="spec-value mono">ws://127.0.0.1:8000/ws/analyze</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-label">Sample Rate</div>
+                        <div id="sampleRateValue" class="spec-value mono tabular">16000 Hz</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-label">Chunk Latency</div>
+                        <div id="latencyValue" class="spec-value mono tabular">-- ms</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-label">Model Specs</div>
+                        <div class="spec-value mono">2D CNN · Log-Mel (64 mels, 4096 PCM16)</div>
+                    </div>
+                </div>
 
-                    if (data.is_synthetic) {
-                        status.innerText = "SYNTHETIC / FAKE";
-                        status.className = "status-box fake";
-                    } else {
-                        status.innerText = "AUTHENTIC VOICE";
-                        status.className = "status-box real";
-                    }
-                };
+                <div>
+                    <div class="history-mini-header">
+                        <span>Recent Checks</span>
+                        <button id="clearHistoryBtn" class="btn-clear" type="button">Clear</button>
+                    </div>
+                    <ul id="historyList" class="history-list">
+                        <li class="history-empty">No checks recorded yet.</li>
+                    </ul>
+                </div>
+            </div>
+        </details>
+    </main>
 
-                ws.onclose = () => { stopStream(); };
-            } else {
-                stopStream();
-            }
-        }
-
-        function stopStream() {
-            if (processor) processor.disconnect();
-            if (audioContext) audioContext.close();
-            if (ws) ws.close();
-            isStreaming = false;
-            document.getElementById("status").innerText = "DISCONNECTED";
-            document.getElementById("status").className = "status-box";
-            document.getElementById("toggleBtn").innerText = "Start Monitoring";
-        }
-    </script>
-
+    <script src="app.js"></script>
 </body>
 
 </html>
