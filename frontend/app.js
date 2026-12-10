@@ -8,7 +8,6 @@ const WS_URL = "ws://127.0.0.1:8000/ws/analyze";
 const TARGET_SAMPLE_RATE = 16000;
 const BUFFER_SIZE = 4096;
 
-// Silence threshold & smoothing parameters
 const SPEECH_RMS_THRESHOLD = 0.012;
 const SPEECH_HOLDOVER_MS = 900;
 const SMOOTHING_WINDOW = 3;
@@ -52,6 +51,57 @@ function showError(message) {
     }
 }
 
+function drawWaveform(inputData) {
+    const canvas = getEl("waveformCanvas");
+    if (!canvas) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    const midY = h / 2;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Center baseline
+    ctx.beginPath();
+    ctx.strokeStyle = "#D6CCB8";
+    ctx.lineWidth = 1;
+    ctx.moveTo(0, midY);
+    ctx.lineTo(w, midY);
+    ctx.stroke();
+
+    if (!inputData || inputData.length === 0) {
+        return;
+    }
+
+    ctx.beginPath();
+    ctx.strokeStyle = "#2B593F";
+    ctx.lineWidth = 1.5;
+
+    const step = Math.max(1, Math.floor(inputData.length / w));
+    for (let x = 0; x < w; x++) {
+        const idx = Math.min(inputData.length - 1, Math.floor((x / w) * inputData.length));
+        let peak = 0;
+        for (let j = 0; j < step && idx + j < inputData.length; j++) {
+            const val = inputData[idx + j];
+            if (Math.abs(val) > Math.abs(peak)) peak = val;
+        }
+        const y = midY + peak * (h * 0.42);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+}
+
 function updateVoiceActivity(inputData) {
     let sumSq = 0;
     for (let i = 0; i < inputData.length; i++) {
@@ -74,17 +124,18 @@ function updateVoiceActivity(inputData) {
     if (fill) fill.style.width = `${pct}%`;
     if (label) {
         if (isSpeakingNow) {
-            label.innerText = "Picking up speech";
+            label.innerText = `Picking up speech (${clampedDb.toFixed(0)} dBFS)`;
             label.classList.add("is-speaking");
         } else if (withinHoldover) {
-            label.innerText = "Listening...";
+            label.innerText = `Listening (${clampedDb.toFixed(0)} dBFS)`;
             label.classList.remove("is-speaking");
         } else {
-            label.innerText = "Quiet";
+            label.innerText = `Quiet (${clampedDb.toFixed(0)} dBFS)`;
             label.classList.remove("is-speaking");
         }
     }
 
+    drawWaveform(inputData);
     return withinHoldover;
 }
 
@@ -129,15 +180,10 @@ function renderHistory() {
             (item) => `
         <li>
             <span><strong>${item.verdict}</strong> <span class="mono">(${item.time})</span></span>
-            <span class="tabular">${item.meta}</span>
+            <span class="mono">${item.meta}</span>
         </li>`
         )
         .join("");
-}
-
-function clearHistory() {
-    state.historyItems = [];
-    renderHistory();
 }
 
 async function toggleStream() {
@@ -148,7 +194,7 @@ async function toggleStream() {
         setVerdict(
             "Connecting...",
             "quiet",
-            "Opening a live connection to the voice analyzer."
+            "Opening a live connection to the voice classifier."
         );
 
         ws = new WebSocket(WS_URL);
@@ -223,7 +269,7 @@ async function toggleStream() {
                 setVerdict(
                     "Quiet (No Speech)",
                     "quiet",
-                    "Room sounds quiet. Speak normally or move closer to your microphone."
+                    "Background sounds quiet. Speak normally or move closer to your microphone."
                 );
                 return;
             }
@@ -241,7 +287,6 @@ async function toggleStream() {
                 state.recentSyntheticScores.reduce((acc, v) => acc + v, 0) /
                 state.recentSyntheticScores.length;
 
-            // Mild hysteresis prevents rapid flipping on borderline noise
             if (state.smoothedIsSynthetic === null) {
                 state.smoothedIsSynthetic = avgSynthetic > 0.5;
             } else if (state.smoothedIsSynthetic && avgSynthetic < 0.45) {
@@ -266,21 +311,21 @@ async function toggleStream() {
                 setVerdict(
                     "Synthetic / Fake Voice",
                     "fake",
-                    "Signs of AI-generated or cloned speech were detected."
+                    "Patterns consistent with synthetic or cloned speech were detected."
                 );
                 addHistoryItem("Synthetic / Fake Voice", `${displayConfidence}%`, latencyMs);
             } else {
                 setVerdict(
                     "Real Voice",
                     "real",
-                    "This voice sounds natural and live."
+                    "Speech sounds natural and consistent with a live microphone."
                 );
                 addHistoryItem("Real Voice", `${displayConfidence}%`, latencyMs);
             }
         };
 
         ws.onerror = () => {
-            showError("Could not connect to the voice analyzer on ws://127.0.0.1:8000/ws/analyze. Make sure the backend server is running.");
+            showError("Could not connect to ws://127.0.0.1:8000/ws/analyze. Verify the backend server is running.");
         };
 
         ws.onclose = () => {
@@ -324,7 +369,7 @@ function stopStream() {
     setVerdict(
         "Ready to Check",
         "quiet",
-        "Your microphone is off. Nothing is being recorded or analyzed."
+        "Your microphone is off. No audio is being sent."
     );
     if (btn) {
         btn.innerText = "Start Voice Check";
@@ -337,13 +382,17 @@ function stopStream() {
         activity.classList.remove("is-speaking");
     }
     if (latEl) latEl.innerText = "-- ms";
+    drawWaveform(null);
 }
 
 window.toggleStream = toggleStream;
 window.stopStream = stopStream;
 
 window.addEventListener("DOMContentLoaded", () => {
-    const clearBtn = getEl("clearHistoryBtn");
-    if (clearBtn) clearBtn.addEventListener("click", clearHistory);
+    drawWaveform(null);
     renderHistory();
+});
+
+window.addEventListener("resize", () => {
+    if (!isStreaming) drawWaveform(null);
 });
