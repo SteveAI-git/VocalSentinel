@@ -138,18 +138,6 @@ body {
     border-color: var(--accent-active-hover);
 }
 
-.lang-select {
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-subtle);
-    border-radius: 4px;
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: 14px;
-    font-weight: 500;
-    padding: 12px 16px;
-    cursor: pointer;
-}
-
 .instruction-text {
     margin: 0;
     font-size: 14px;

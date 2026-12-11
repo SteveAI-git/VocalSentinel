@@ -154,13 +154,12 @@ function addHistoryItem(verdictLabel, confidenceText, latencyMs) {
         minute: "2-digit",
         second: "2-digit",
     });
-    const lang = getEl("contextSelect")?.value || "Auto";
     const latText = typeof latencyMs === "number" ? ` · ${Math.round(latencyMs)} ms` : "";
 
     state.historyItems.unshift({
         time,
         verdict: verdictLabel,
-        meta: `${confidenceText} · ${lang}${latText}`,
+        meta: `${confidenceText}${latText}`,
     });
     if (state.historyItems.length > MAX_HISTORY_ITEMS) {
         state.historyItems.pop();

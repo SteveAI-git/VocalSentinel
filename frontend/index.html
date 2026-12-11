@@ -4,11 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>VocalSentinel - Real-Time Audio Deepfake Analyzer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=2">
 </head>
 
 <body>
@@ -20,11 +23,6 @@
 
             <div class="controls-row">
                 <button id="toggleBtn" class="btn-primary" type="button" onclick="toggleStream()">Start Voice Check</button>
-                <select id="contextSelect" class="lang-select" aria-label="Language">
-                    <option value="Auto">Auto</option>
-                    <option value="English">English</option>
-                    <option value="Hindi">Hindi</option>
-                </select>
             </div>
 
             <p class="instruction-text">Click Start Voice Check and allow microphone access, then speak normally.</p>
@@ -93,7 +91,7 @@
         </details>
     </main>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=2"></script>
 </body>
 
 </html>
